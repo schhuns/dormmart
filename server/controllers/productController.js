@@ -4,6 +4,14 @@ import Category from "../models/Category.js";
 import SiteSetting from "../models/SiteSetting.js";
 import { uploadImageToStorage } from "../config/cloudinary.js";
 
+const escapeRegex = (str = "") => str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+
+const isSafeImageUrl = (url) => {
+  if (typeof url !== "string") return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith("/uploads/") || trimmed.startsWith("https://") || trimmed.startsWith("http://");
+};
+
 /**
  * CREATE a product listing with multi-image upload
  * POST /api/products
@@ -46,13 +54,10 @@ export const createProduct = async (req, res) => {
       }
     }
 
-    // Also support JSON image URLs
+    // Also support JSON image URLs (validated for safe schemes)
     if (imageUrls.length === 0 && req.body.images) {
-      if (Array.isArray(req.body.images)) {
-        imageUrls = req.body.images;
-      } else if (typeof req.body.images === "string") {
-        imageUrls = [req.body.images];
-      }
+      const rawImages = Array.isArray(req.body.images) ? req.body.images : [req.body.images];
+      imageUrls = rawImages.filter(isSafeImageUrl);
     }
 
     if (imageUrls.length === 0) {
@@ -114,9 +119,12 @@ export const getProducts = async (req, res) => {
 
     const query = {};
 
-    // By default, only show Available products
-    if (status) {
-      query.status = status;
+    // Restrict public marketplace queries from accessing Pending/Hidden/Rejected listings
+    const publicStatuses = ["Available", "Reserved", "Sold"];
+    if (req.user?.role === "ADMIN") {
+      if (status) query.status = status;
+    } else {
+      query.status = publicStatuses.includes(status) ? status : "Available";
     }
 
     // Category filter
@@ -129,18 +137,19 @@ export const getProducts = async (req, res) => {
       query.condition = condition;
     }
 
-    // Keyword search (title & description)
+    // Keyword search (title & description) - escaped to prevent ReDoS
     if (search && search.trim()) {
-      const keyword = search.trim();
+      const safeKeyword = escapeRegex(search.trim().slice(0, 100));
       query.$or = [
-        { title: { $regex: keyword, $options: "i" } },
-        { description: { $regex: keyword, $options: "i" } },
+        { title: { $regex: safeKeyword, $options: "i" } },
+        { description: { $regex: safeKeyword, $options: "i" } },
       ];
     }
 
-    // Pickup location filter
+    // Pickup location filter - escaped to prevent ReDoS
     if (location && location.trim()) {
-      query.pickupLocation = { $regex: location.trim(), $options: "i" };
+      const safeLocation = escapeRegex(location.trim().slice(0, 100));
+      query.pickupLocation = { $regex: safeLocation, $options: "i" };
     }
 
     // Price range filter
@@ -164,7 +173,9 @@ export const getProducts = async (req, res) => {
       sortOptions = { price: -1 };
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const safePage = Math.max(Number(page) || 1, 1);
+    const safeLimit = Math.min(Math.max(Number(limit) || 24, 1), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     const [products, totalCount] = await Promise.all([
       Product.find(query)
@@ -172,7 +183,7 @@ export const getProducts = async (req, res) => {
         .populate("sellerId", "fullName profileImage role createdAt")
         .sort(sortOptions)
         .skip(skip)
-        .limit(Number(limit)),
+        .limit(safeLimit),
       Product.countDocuments(query),
     ]);
 
@@ -182,9 +193,9 @@ export const getProducts = async (req, res) => {
       totalCount,
       pagination: {
         totalCount,
-        totalPages: Math.ceil(totalCount / Number(limit)),
-        currentPage: Number(page),
-        limit: Number(limit),
+        totalPages: Math.ceil(totalCount / safeLimit),
+        currentPage: safePage,
+        limit: safeLimit,
       },
     });
   } catch (error) {
@@ -229,7 +240,7 @@ export const getProductById = async (req, res) => {
 export const getSellerContacts = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id).populate("sellerId");
-    if (!product) {
+    if (!product || ["Pending", "Hidden", "Rejected"].includes(product.status)) {
       return res.status(404).json({ error: "Product not found" });
     }
 
@@ -348,12 +359,12 @@ export const updateProduct = async (req, res) => {
           ? JSON.parse(req.body.existingImages)
           : req.body.existingImages;
         if (Array.isArray(parsed)) {
-          updatedImages = parsed.filter(Boolean);
-        } else if (typeof parsed === "string") {
+          updatedImages = parsed.filter(isSafeImageUrl);
+        } else if (typeof parsed === "string" && isSafeImageUrl(parsed)) {
           updatedImages = [parsed];
         }
       } catch (e) {
-        if (typeof req.body.existingImages === "string" && req.body.existingImages.trim()) {
+        if (typeof req.body.existingImages === "string" && isSafeImageUrl(req.body.existingImages)) {
           updatedImages = [req.body.existingImages.trim()];
         }
       }

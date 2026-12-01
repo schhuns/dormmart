@@ -50,20 +50,23 @@ export const getAdminStats = async (req, res) => {
  * ADMIN: User management
  * GET /api/admin/users
  */
+const escapeRegex = (str = "") => str.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+
 export const getAdminUsers = async (req, res) => {
   try {
     const { search, status } = req.query;
     const query = {};
 
     if (status) query.accountStatus = status;
-    if (search) {
+    if (search && search.trim()) {
+      const safeSearch = escapeRegex(search.trim().slice(0, 100));
       query.$or = [
-        { fullName: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
+        { fullName: { $regex: safeSearch, $options: "i" } },
+        { email: { $regex: safeSearch, $options: "i" } },
       ];
     }
 
-    const users = await User.find(query).sort({ createdAt: -1 }).limit(100).lean();
+    const users = await User.find(query).select("-passwordHash").sort({ createdAt: -1 }).limit(100).lean();
 
     // Attach product count per user for quick admin visibility
     const userIds = users.map((u) => u._id);
@@ -95,8 +98,12 @@ export const toggleUserStatus = async (req, res) => {
       return res.status(400).json({ error: "Status must be 'ACTIVE' or 'SUSPENDED'" });
     }
 
-    const user = await User.findById(req.params.id);
+    const user = await User.findById(req.params.id).select("-passwordHash");
     if (!user) return res.status(404).json({ error: "User not found" });
+
+    if (user._id.toString() === req.user._id.toString() && status === "SUSPENDED") {
+      return res.status(400).json({ error: "You cannot suspend your own administrator account" });
+    }
 
     user.accountStatus = status;
     await user.save();
@@ -131,17 +138,18 @@ export const getAdminProducts = async (req, res) => {
     if (sellerId) {
       query.sellerId = sellerId;
     }
-    if (search) {
+    if (search && search.trim()) {
+      const safeSearch = escapeRegex(search.trim().slice(0, 100));
       const matchingSellers = await User.find({
         $or: [
-          { fullName: { $regex: search, $options: "i" } },
-          { email: { $regex: search, $options: "i" } },
+          { fullName: { $regex: safeSearch, $options: "i" } },
+          { email: { $regex: safeSearch, $options: "i" } },
         ],
       }).select("_id");
       const sellerIds = matchingSellers.map((u) => u._id);
 
       query.$or = [
-        { title: { $regex: search, $options: "i" } },
+        { title: { $regex: safeSearch, $options: "i" } },
         { sellerId: { $in: sellerIds } },
       ];
     }

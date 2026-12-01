@@ -1,8 +1,12 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dormmart-google-jwt-secret-key-2026";
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? "" : "dormmart-dev-jwt-secret-key-2026");
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
+
+if (!JWT_SECRET) {
+  throw new Error("FATAL: JWT_SECRET environment variable must be set in production.");
+}
 
 export const generateToken = (user) => {
   return jwt.sign(
@@ -12,7 +16,7 @@ export const generateToken = (user) => {
       role: user.role,
     },
     JWT_SECRET,
-    { expiresIn: JWT_EXPIRES_IN }
+    { algorithm: "HS256", expiresIn: JWT_EXPIRES_IN }
   );
 };
 
@@ -24,7 +28,7 @@ export const authenticate = async (req, res, next) => {
     }
 
     const token = authHeader.split(" ")[1];
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
 
     const user = await User.findById(decoded.id);
     if (!user) {
@@ -50,7 +54,7 @@ export const optionalAuth = async (req, res, next) => {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.split(" ")[1];
-      const decoded = jwt.verify(token, JWT_SECRET);
+      const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
       const user = await User.findById(decoded.id);
       if (user && user.accountStatus === "ACTIVE") {
         req.user = user;
