@@ -63,7 +63,7 @@ const Navbar = () => {
           {/* Quick Search Bar */}
           <form
             onSubmit={handleSearchSubmit}
-            className="hidden md:flex flex-1 max-w-md relative"
+            className="hidden md:flex lg:hidden xl:flex flex-1 min-w-[180px] max-w-xs relative"
           >
             <input
               type="text"
@@ -76,7 +76,7 @@ const Navbar = () => {
           </form>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-medium text-slate-600 dark:text-slate-300 flex-shrink-0 whitespace-nowrap">
             <Link to="/marketplace" className="hover:text-brand-blue dark:hover:text-brand-light transition-colors">
               {t("marketplace")}
             </Link>
@@ -92,7 +92,7 @@ const Navbar = () => {
                   to="/favorites"
                   className="hover:text-brand-blue dark:hover:text-brand-light transition-colors flex items-center gap-1.5"
                 >
-                  <Heart className="w-4 h-4 text-rose-500" />
+                  <Heart className="w-4 h-4 text-rose-500 flex-shrink-0" />
                   <span>{t("favorites")}</span>
                   {favoritesCount > 0 && (
                     <span className="bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs px-1.5 py-0.5 rounded-full font-semibold">
@@ -105,11 +105,11 @@ const Navbar = () => {
           </nav>
 
           {/* Right Action Buttons */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 whitespace-nowrap">
             {/* Dark Mode Quick Toggle */}
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all shadow-2xs"
+              className="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all shadow-2xs flex-shrink-0"
               title={isDark ? "Switch to Light Mode" : "Chuyển sang Chế độ Tối"}
               aria-label="Toggle theme mode"
             >
@@ -123,7 +123,7 @@ const Navbar = () => {
             {/* Language Quick Switcher */}
             <button
               onClick={toggleLanguage}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all shadow-2xs"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all shadow-2xs flex-shrink-0 whitespace-nowrap"
               title={lang === "vi" ? "Switch to English" : "Chuyển sang Tiếng Việt"}
             >
               <span>{lang === "vi" ? "🇻🇳 VI" : "🇬🇧 EN"}</span>
@@ -133,39 +133,39 @@ const Navbar = () => {
             {!isStandalone && (
               <button
                 onClick={promptInstall}
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all shadow-2xs"
+                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all shadow-2xs flex-shrink-0 whitespace-nowrap"
                 title={t("addToHomeScreen")}
               >
-                <Smartphone className="w-3.5 h-3.5 text-brand-blue dark:text-brand-light" />
-                <span className="hidden lg:inline">{t("installApp")}</span>
+                <Smartphone className="w-3.5 h-3.5 text-brand-blue dark:text-brand-light flex-shrink-0" />
+                <span className="hidden xl:inline">{t("installApp")}</span>
               </button>
             )}
 
             {/* Prominent Sell Button (Desktop & Tablet only) */}
             <Link
               to={isAuthenticated ? "/sell" : "/login"}
-              className="hidden md:flex items-center gap-2 bg-brand-navy dark:bg-brand-blue hover:bg-brand-dark dark:hover:bg-blue-600 text-white text-sm font-semibold px-4 py-2 rounded-full shadow-sm hover:shadow transition-all"
+              className="hidden md:flex items-center gap-1.5 bg-brand-navy dark:bg-brand-blue hover:bg-brand-dark dark:hover:bg-blue-600 text-white text-sm font-semibold px-3.5 py-2 rounded-full shadow-sm hover:shadow transition-all flex-shrink-0 whitespace-nowrap"
             >
-              <PlusCircle className="w-4 h-4 text-emerald-400" />
+              <PlusCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
               <span>{t("sellItem")}</span>
             </Link>
 
             {/* User Dropdown / Login */}
             {isAuthenticated ? (
-              <div className="flex items-center gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-1.5 flex-shrink-0">
                 <Link
                   to="/profile"
-                  className="flex items-center gap-2 p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
+                  className="flex items-center p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors flex-shrink-0"
                   title={t("profile")}
                 >
                   {user?.profileImage ? (
                     <img
                       src={user.profileImage}
                       alt={user.fullName}
-                      className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                      className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0"
                     />
                   ) : (
-                    <div className="w-8 h-8 rounded-full bg-brand-navy dark:bg-brand-blue text-white flex items-center justify-center font-bold text-xs shadow-sm">
+                    <div className="w-8 h-8 rounded-full bg-brand-navy dark:bg-brand-blue text-white flex items-center justify-center font-bold text-xs shadow-sm flex-shrink-0">
                       {user?.fullName?.charAt(0) || "U"}
                     </div>
                   )}
@@ -173,7 +173,7 @@ const Navbar = () => {
                 {isAdmin && (
                   <Link
                     to="/admin"
-                    className="p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-full transition-colors"
+                    className="p-1.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-full transition-colors flex-shrink-0"
                     title="Admin Dashboard"
                   >
                     <ShieldAlert className="w-5 h-5" />
@@ -181,7 +181,7 @@ const Navbar = () => {
                 )}
                 <button
                   onClick={logout}
-                  className="hidden sm:inline-flex p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
+                  className="hidden sm:inline-flex p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors flex-shrink-0"
                   title={t("signOut")}
                 >
                   <LogOut className="w-4 h-4" />
