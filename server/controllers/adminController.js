@@ -165,7 +165,7 @@ export const getAdminProducts = async (req, res) => {
  */
 export const moderateProduct = async (req, res) => {
   try {
-    const { status, action, moderationNote } = req.body;
+    const { status, action } = req.body;
     const product = await Product.findById(req.params.id);
     if (!product) return res.status(404).json({ error: "Product not found" });
 
@@ -183,20 +183,13 @@ export const moderateProduct = async (req, res) => {
 
     if (status) {
       product.status = status;
-      if (moderationNote !== undefined) {
-        product.moderationNote = moderationNote.trim();
-      } else if (status === "Available") {
-        product.moderationNote = "";
-      }
       await product.save();
       await AdminLog.create({
         adminId: req.user._id,
         action: "MODERATE_PRODUCT_STATUS",
         targetType: "PRODUCT",
         targetId: product._id,
-        details: `Set listing status to ${status}: ${product.title}${
-          product.moderationNote ? ` (${product.moderationNote})` : ""
-        }`,
+        details: `Set listing status to ${status}: ${product.title}`,
       });
     }
 

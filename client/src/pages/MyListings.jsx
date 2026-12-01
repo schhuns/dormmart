@@ -129,11 +129,6 @@ const MyListings = () => {
                   <span className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
                     {t("listedOn")} {new Date(item.createdAt).toLocaleDateString()}
                   </span>
-                  {item.moderationNote && (
-                    <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 font-medium">
-                      Admin note: {item.moderationNote}
-                    </p>
-                  )}
                 </div>
               </div>
 

@@ -122,20 +122,7 @@ const AdminDashboard = () => {
         return;
       }
 
-      let note = "";
-      if (payload.status === "Rejected" || payload.status === "Hidden") {
-        const input = window.prompt(
-          `Optional note for seller (${payload.status}):`,
-          ""
-        );
-        if (input === null) return; // cancelled
-        note = input;
-      }
-
-      const res = await api.patch(`/admin/products/${productId}/moderate`, {
-        ...payload,
-        moderationNote: note,
-      });
+      const res = await api.patch(`/admin/products/${productId}/moderate`, payload);
 
       setProducts((prev) =>
         prev.map((p) =>
@@ -143,7 +130,6 @@ const AdminDashboard = () => {
             ? {
                 ...p,
                 status: res.data.product.status,
-                moderationNote: res.data.product.moderationNote,
               }
             : p
         )
@@ -414,12 +400,6 @@ const AdminDashboard = () => {
                             {p.sellerId.accountStatus}
                           </span>
                         </div>
-                      )}
-
-                      {p.moderationNote && (
-                        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                          Note: {p.moderationNote}
-                        </p>
                       )}
                     </div>
                   </div>

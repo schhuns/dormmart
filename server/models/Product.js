@@ -59,11 +59,6 @@ const productSchema = new mongoose.Schema(
       default: "Available",
       index: true,
     },
-    moderationNote: {
-      type: String,
-      default: "",
-      trim: true,
-    },
   },
   {
     timestamps: true,
