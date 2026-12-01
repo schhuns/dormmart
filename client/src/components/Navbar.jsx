@@ -106,6 +106,23 @@ const Navbar = () => {
 
           {/* Right Action Buttons */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 whitespace-nowrap">
+            {/* Favorites Quick Link on Tablet/Mobile (< lg) */}
+            {isAuthenticated && (
+              <Link
+                to="/favorites"
+                className="lg:hidden relative p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-all shadow-2xs flex-shrink-0"
+                title={t("favorites")}
+                aria-label={t("favorites")}
+              >
+                <Heart className="w-4 h-4 text-rose-500" />
+                {favoritesCount > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-extrabold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
+                    {favoritesCount > 9 ? "9+" : favoritesCount}
+                  </span>
+                )}
+              </Link>
+            )}
+
             {/* Dark Mode Quick Toggle */}
             <button
               onClick={toggleTheme}
@@ -328,6 +345,21 @@ const Navbar = () => {
                   className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   {t("myListings")}
+                </Link>
+                <Link
+                  to="/favorites"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <span className="flex items-center gap-2">
+                    <Heart className="w-4 h-4 text-rose-500" />
+                    <span>{t("favorites")}</span>
+                  </span>
+                  {favoritesCount > 0 && (
+                    <span className="bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs px-2 py-0.5 rounded-full font-semibold">
+                      {favoritesCount}
+                    </span>
+                  )}
                 </Link>
                 <Link
                   to="/profile"
