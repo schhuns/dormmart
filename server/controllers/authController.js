@@ -1,10 +1,26 @@
 import "../config/env.js";
+import crypto from "crypto";
 import { OAuth2Client } from "google-auth-library";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import { generateToken } from "../middleware/auth.js";
+import { sendPasswordResetEmail } from "../utils/mailer.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const formatUserResponse = (user) => ({
+  _id: user._id,
+  fullName: user.fullName,
+  email: user.email,
+  profileImage: user.profileImage,
+  contacts: user.contacts,
+  role: user.role,
+  hasPassword: Boolean(user.passwordHash),
+  createdAt: user.createdAt,
+});
+
+const hashResetCode = (code) =>
+  crypto.createHash("sha256").update(String(code)).digest("hex");
 
 /**
  * Helper to generate a unique full name / display name across all accounts
@@ -95,15 +111,7 @@ export const emailRegister = async (req, res) => {
     res.status(201).json({
       message: "Account created successfully",
       token,
-      user: {
-        _id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        profileImage: user.profileImage,
-        contacts: user.contacts,
-        role: user.role,
-        createdAt: user.createdAt,
-      },
+      user: formatUserResponse(user),
     });
   } catch (error) {
     console.error("Register error:", error);
@@ -132,7 +140,7 @@ export const emailLogin = async (req, res) => {
 
     if (!user.passwordHash) {
       return res.status(400).json({
-        error: "This account was registered using Google. Please sign in with Google.",
+        error: "This account uses Google Sign-In and has no password yet. Sign in with Google or use Forgot Password to set one.",
       });
     }
 
@@ -150,15 +158,7 @@ export const emailLogin = async (req, res) => {
     res.json({
       message: "Signed in successfully",
       token,
-      user: {
-        _id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        profileImage: user.profileImage,
-        contacts: user.contacts,
-        role: user.role,
-        createdAt: user.createdAt,
-      },
+      user: formatUserResponse(user),
     });
   } catch (error) {
     console.error("Login error:", error);
@@ -233,15 +233,7 @@ export const googleSignIn = async (req, res) => {
     res.json({
       message: "Google sign-in successful",
       token,
-      user: {
-        _id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        profileImage: user.profileImage,
-        contacts: user.contacts,
-        role: user.role,
-        createdAt: user.createdAt,
-      },
+      user: formatUserResponse(user),
     });
   } catch (error) {
     console.error("Google Auth Error:", error);
@@ -254,15 +246,7 @@ export const googleSignIn = async (req, res) => {
  * GET /api/auth/me
  */
 export const getMe = async (req, res) => {
-  res.json({
-    _id: req.user._id,
-    fullName: req.user.fullName,
-    email: req.user.email,
-    profileImage: req.user.profileImage,
-    contacts: req.user.contacts,
-    role: req.user.role,
-    createdAt: req.user.createdAt,
-  });
+  res.json(formatUserResponse(req.user));
 };
 
 /**
@@ -306,18 +290,162 @@ export const updateProfile = async (req, res) => {
 
     res.json({
       message: "Profile updated successfully",
-      user: {
-        _id: req.user._id,
-        fullName: req.user.fullName,
-        email: req.user.email,
-        profileImage: req.user.profileImage,
-        contacts: req.user.contacts,
-        role: req.user.role,
-        createdAt: req.user.createdAt,
-      },
+      user: formatUserResponse(req.user),
     });
   } catch (error) {
     console.error("Update profile error:", error);
     res.status(500).json({ error: "Failed to update profile" });
+  }
+};
+
+/**
+ * CHANGE PASSWORD (or set password for Google-only accounts)
+ * PATCH /api/auth/change-password
+ */
+export const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({ error: "New password must be at least 6 characters long" });
+    }
+
+    // If user already has a password, verify currentPassword first
+    if (req.user.passwordHash) {
+      if (!currentPassword) {
+        return res.status(400).json({ error: "Current password is required" });
+      }
+      const isMatch = await bcrypt.compare(currentPassword, req.user.passwordHash);
+      if (!isMatch) {
+        return res.status(401).json({ error: "Current password is incorrect" });
+      }
+    }
+
+    req.user.passwordHash = await bcrypt.hash(newPassword, 10);
+    req.user.resetCodeHash = "";
+    req.user.resetCodeExpires = null;
+    req.user.resetAttempts = 0;
+    await req.user.save();
+
+    res.json({
+      message: "Password updated successfully",
+      user: formatUserResponse(req.user),
+    });
+  } catch (error) {
+    console.error("Change password error:", error);
+    res.status(500).json({ error: "Failed to update password" });
+  }
+};
+
+/**
+ * FORGOT PASSWORD: Send 6-digit OTP to user's email (works for both Email & Google accounts)
+ * POST /api/auth/forgot-password
+ */
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email || !EMAIL_REGEX.test(email.toLowerCase().trim())) {
+      return res.status(400).json({ error: "Please enter a valid email address" });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: cleanEmail });
+
+    // Always return generic success message to prevent email enumeration
+    if (!user || user.accountStatus === "SUSPENDED") {
+      return res.json({
+        message: "If an account exists for that email, a 6-digit reset code has been sent.",
+      });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    user.resetCodeHash = hashResetCode(code);
+    user.resetCodeExpires = new Date(Date.now() + 15 * 60 * 1000);
+    user.resetAttempts = 0;
+    await user.save();
+
+    const mailResult = await sendPasswordResetEmail(user.email, user.fullName, code);
+    if (!mailResult.sent && mailResult.configured === false) {
+      return res.status(503).json({
+        error: "Password reset email service is not configured yet. Please contact the administrator or sign in with Google.",
+      });
+    }
+
+    res.json({
+      message: "If an account exists for that email, a 6-digit reset code has been sent.",
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error);
+    res.status(500).json({ error: "Failed to process password reset request" });
+  }
+};
+
+/**
+ * RESET PASSWORD: Verify 6-digit OTP and set a new password
+ * POST /api/auth/reset-password
+ */
+export const resetPassword = async (req, res) => {
+  try {
+    const { email, code, newPassword } = req.body;
+
+    if (!email || !code || !newPassword) {
+      return res.status(400).json({ error: "Email, reset code, and new password are required" });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: "New password must be at least 6 characters long" });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const cleanCode = String(code).trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      return res.status(400).json({ error: "Invalid 6-digit reset code" });
+    }
+
+    const user = await User.findOne({ email: cleanEmail });
+    if (
+      !user ||
+      !user.resetCodeHash ||
+      !user.resetCodeExpires ||
+      user.resetCodeExpires.getTime() < Date.now()
+    ) {
+      return res.status(400).json({ error: "Reset code is invalid or has expired. Please request a new one." });
+    }
+
+    if (user.resetAttempts >= 5) {
+      user.resetCodeHash = "";
+      user.resetCodeExpires = null;
+      await user.save();
+      return res.status(429).json({ error: "Too many incorrect attempts. Please request a new reset code." });
+    }
+
+    const expectedBuf = Buffer.from(user.resetCodeHash, "hex");
+    const actualBuf = Buffer.from(hashResetCode(cleanCode), "hex");
+    const isCodeValid =
+      expectedBuf.length === actualBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, actualBuf);
+
+    if (!isCodeValid) {
+      user.resetAttempts += 1;
+      if (user.resetAttempts >= 5) {
+        user.resetCodeHash = "";
+        user.resetCodeExpires = null;
+      }
+      await user.save();
+      return res.status(400).json({ error: "Incorrect reset code. Please try again." });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.resetCodeHash = "";
+    user.resetCodeExpires = null;
+    user.resetAttempts = 0;
+    await user.save();
+
+    res.json({
+      message: "Password reset successful. You can now sign in with your new password.",
+    });
+  } catch (error) {
+    console.error("Reset password error:", error);
+    res.status(500).json({ error: "Failed to reset password" });
   }
 };

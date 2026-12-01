@@ -17,10 +17,11 @@ import {
   Sparkles,
   Smartphone,
   AlertCircle,
+  Lock,
 } from "lucide-react";
 
 const Profile = () => {
-  const { user, updateUserProfile } = useAuth();
+  const { user, updateUserProfile, changePassword } = useAuth();
   const { lang, setLang, t } = useLanguage();
   const { theme, setTheme, isDark } = useTheme();
   const { openInstallModal, isStandalone } = usePWA();
@@ -33,6 +34,46 @@ const Profile = () => {
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [saveError, setSaveError] = useState("");
+
+  // Password Change / Set State
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+
+    if (newPassword.length < 6) {
+      setPasswordError(t("passwordMinLength"));
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError(t("passwordsDoNotMatch"));
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      await changePassword({
+        currentPassword: user?.hasPassword ? currentPassword : "",
+        newPassword,
+      });
+      setPasswordSuccess(t("passwordUpdatedSuccess"));
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setTimeout(() => setPasswordSuccess(""), 4000);
+    } catch (err) {
+      setPasswordError(err.response?.data?.error || "Failed to update password.");
+    } finally {
+      setChangingPassword(false);
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -404,6 +445,105 @@ const Profile = () => {
           >
             <Save className="w-4 h-4" />
             <span>{saving ? t("saving") : t("saveSettings")}</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Security & Password Card (Works for both Email & Google users) */}
+      <form
+        onSubmit={handlePasswordSubmit}
+        className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-sm space-y-5"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200">
+            <Lock className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              {t("securityPasswordTitle")}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {user?.hasPassword ? t("securityPasswordDesc") : t("googleSetPasswordDesc")}
+            </p>
+          </div>
+        </div>
+
+        {passwordSuccess && (
+          <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 p-3.5 rounded-2xl flex items-center gap-2.5 text-xs font-medium">
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>{passwordSuccess}</span>
+          </div>
+        )}
+
+        {passwordError && (
+          <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 p-3.5 rounded-2xl flex items-center gap-2.5 text-xs font-medium">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-600 dark:text-rose-400" />
+            <span>{passwordError}</span>
+          </div>
+        )}
+
+        {user?.hasPassword && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+              {t("currentPassword")}
+            </label>
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+              placeholder="••••••••"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-4 py-2.5 text-base sm:text-sm focus:bg-white dark:focus:bg-slate-800 focus:border-brand-blue focus:outline-none transition-all"
+            />
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+              {t("newPassword")}
+            </label>
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              minLength={6}
+              placeholder="••••••••"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-4 py-2.5 text-base sm:text-sm focus:bg-white dark:focus:bg-slate-800 focus:border-brand-blue focus:outline-none transition-all"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+              {t("confirmNewPassword")}
+            </label>
+            <input
+              type="password"
+              value={confirmNewPassword}
+              onChange={(e) => setConfirmNewPassword(e.target.value)}
+              required
+              minLength={6}
+              placeholder="••••••••"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-4 py-2.5 text-base sm:text-sm focus:bg-white dark:focus:bg-slate-800 focus:border-brand-blue focus:outline-none transition-all"
+            />
+          </div>
+        </div>
+
+        <div className="pt-2 flex items-center justify-end">
+          <button
+            type="submit"
+            disabled={changingPassword}
+            className="w-full sm:w-auto bg-slate-900 dark:bg-slate-800 hover:bg-brand-blue dark:hover:bg-brand-blue text-white px-6 py-2.5 rounded-full font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>
+              {changingPassword
+                ? t("saving")
+                : user?.hasPassword
+                ? t("updatePasswordBtn")
+                : t("setPasswordBtn")}
+            </span>
           </button>
         </div>
       </form>

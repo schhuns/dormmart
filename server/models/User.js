@@ -23,6 +23,18 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    resetCodeHash: {
+      type: String,
+      default: "",
+    },
+    resetCodeExpires: {
+      type: Date,
+      default: null,
+    },
+    resetAttempts: {
+      type: Number,
+      default: 0,
+    },
     fullName: {
       type: String,
       required: true,

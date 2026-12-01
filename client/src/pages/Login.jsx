@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
+import api from "../services/api";
 import {
   ShieldCheck,
   Store,
@@ -10,11 +11,13 @@ import {
   Lock,
   User,
   ArrowRight,
+  ArrowLeft,
   AlertCircle,
   Sparkles,
   Zap,
   MessageCircle,
   CheckCircle2,
+  KeyRound,
 } from "lucide-react";
 
 const Login = () => {
@@ -23,11 +26,16 @@ const Login = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState("signin"); // "signin" | "signup"
+  const [mode, setMode] = useState("signin"); // "signin" | "signup" | "forgot"
+  const [forgotStep, setForgotStep] = useState(1); // 1 = enter email, 2 = enter code & new password
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const redirectUrl = searchParams.get("redirect") || "/";
@@ -49,6 +57,7 @@ const Login = () => {
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setSuccessMsg(null);
     setLoading(true);
 
     try {
@@ -66,6 +75,56 @@ const Login = () => {
     } catch (err) {
       console.error("Email auth error:", err);
       setError(err.response?.data?.error || "Authentication failed. Please verify credentials.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendResetCode = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    try {
+      const res = await api.post("/auth/forgot-password", { email: email.trim() });
+      setSuccessMsg(res.data.message);
+      setForgotStep(2);
+    } catch (err) {
+      setError(err.response?.data?.error || "Failed to send reset code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+
+    if (newPassword.length < 6) {
+      setError(t("passwordMinLength"));
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError(t("passwordsDoNotMatch"));
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.post("/auth/reset-password", {
+        email: email.trim(),
+        code: resetCode.trim(),
+        newPassword,
+      });
+      setSuccessMsg(res.data.message);
+      setMode("signin");
+      setForgotStep(1);
+      setResetCode("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+    } catch (err) {
+      setError(err.response?.data?.error || "Failed to reset password.");
     } finally {
       setLoading(false);
     }
@@ -152,40 +211,59 @@ const Login = () => {
               <Store className="w-6 h-6 text-brand-light" />
             </div>
             <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {mode === "signin" ? t("welcomeBack") : t("createAccount")}
+              {mode === "forgot"
+                ? t("resetPasswordTitle")
+                : mode === "signin"
+                ? t("welcomeBack")
+                : t("createAccount")}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-              {mode === "signin" ? t("signInSubtitle") : t("signUpSubtitle")}
+              {mode === "forgot"
+                ? t("resetPasswordSubtitle")
+                : mode === "signin"
+                ? t("signInSubtitle")
+                : t("signUpSubtitle")}
             </p>
           </div>
 
           {/* Tab Switcher: Sign In vs Sign Up */}
-          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl text-xs font-bold text-slate-600 dark:text-slate-300">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signin");
-                setError(null);
-              }}
-              className={`flex-1 py-2 rounded-xl transition-all ${
-                mode === "signin" ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" : "hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              {t("signIn")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signup");
-                setError(null);
-              }}
-              className={`flex-1 py-2 rounded-xl transition-all ${
-                mode === "signup" ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" : "hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              {t("createAccount")}
-            </button>
-          </div>
+          {mode !== "forgot" && (
+            <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl text-xs font-bold text-slate-600 dark:text-slate-300">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("signin");
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className={`flex-1 py-2 rounded-xl transition-all ${
+                  mode === "signin" ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" : "hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                {t("signIn")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("signup");
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className={`flex-1 py-2 rounded-xl transition-all ${
+                  mode === "signup" ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm" : "hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                {t("createAccount")}
+              </button>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs p-3.5 rounded-2xl flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>{successMsg}</span>
+            </div>
+          )}
 
           {error && (
             <div className="bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs p-3.5 rounded-2xl flex items-start gap-2.5">
@@ -194,7 +272,117 @@ const Login = () => {
             </div>
           )}
 
-          {/* Primary 1-Click Option: Google Sign-In */}
+          {mode === "forgot" ? (
+            <div className="space-y-4">
+              {forgotStep === 1 ? (
+                <form onSubmit={handleSendResetCode} className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+                      {t("emailAddress")}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="email"
+                        placeholder="name@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs focus:bg-white dark:focus:bg-slate-800 focus:border-brand-blue focus:outline-none"
+                      />
+                      <Mail className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-brand-navy dark:bg-brand-blue hover:bg-brand-blue dark:hover:bg-blue-600 text-white py-3 rounded-full font-bold text-xs tracking-wide shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    <span>{loading ? t("sendingCode") : t("sendResetCode")}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+                      {t("resetCodeLabel")}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="123456"
+                        value={resetCode}
+                        onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ""))}
+                        required
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs tracking-widest font-bold focus:bg-white dark:focus:bg-slate-800 focus:border-brand-blue focus:outline-none"
+                      />
+                      <KeyRound className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+                      {t("newPassword")}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="password"
+                        placeholder="••••••••"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        required
+                        minLength={6}
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs focus:bg-white dark:focus:bg-slate-800 focus:border-brand-blue focus:outline-none"
+                      />
+                      <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+                      {t("confirmNewPassword")}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="password"
+                        placeholder="••••••••"
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        required
+                        minLength={6}
+                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs focus:bg-white dark:focus:bg-slate-800 focus:border-brand-blue focus:outline-none"
+                      />
+                      <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-brand-navy dark:bg-brand-blue hover:bg-brand-blue dark:hover:bg-blue-600 text-white py-3 rounded-full font-bold text-xs tracking-wide shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    <span>{loading ? t("saving") : t("resetPasswordBtn")}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("signin");
+                  setForgotStep(1);
+                  setError(null);
+                  setSuccessMsg(null);
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-brand-blue dark:hover:text-brand-light py-1"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{t("backToSignIn")}</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Primary 1-Click Option: Google Sign-In */}
           <div className="space-y-3">
             <div className="w-full flex justify-center max-w-full overflow-hidden">
               <GoogleLogin
@@ -254,9 +442,25 @@ const Login = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
-                {t("password")}
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+                  {t("password")}
+                </label>
+                {mode === "signin" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("forgot");
+                      setForgotStep(1);
+                      setError(null);
+                      setSuccessMsg(null);
+                    }}
+                    className="text-[11px] font-semibold text-brand-blue dark:text-brand-light hover:underline"
+                  >
+                    {t("forgotPassword")}
+                  </button>
+                )}
+              </div>
               <div className="relative">
                 <input
                   type="password"
@@ -289,6 +493,8 @@ const Login = () => {
               )}
             </button>
           </form>
+            </>
+          )}
 
           {/* Privacy Assurance Box */}
           <div className="bg-slate-50 dark:bg-slate-800/80 rounded-2xl p-4 text-xs text-slate-500 dark:text-slate-400 space-y-1.5 border border-slate-100 dark:border-slate-800 text-left">

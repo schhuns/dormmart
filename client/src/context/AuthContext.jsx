@@ -66,6 +66,14 @@ export const AuthProvider = ({ children }) => {
     return res.data.user;
   };
 
+  const changePassword = async ({ currentPassword, newPassword }) => {
+    const res = await api.patch("/auth/change-password", { currentPassword, newPassword });
+    if (res.data.user) {
+      setUser(res.data.user);
+    }
+    return res.data;
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -79,6 +87,7 @@ export const AuthProvider = ({ children }) => {
         loginWithGoogle,
         logout,
         updateUserProfile,
+        changePassword,
       }}
     >
       {children}
