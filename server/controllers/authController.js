@@ -364,10 +364,20 @@ export const forgotPassword = async (req, res) => {
     user.resetAttempts = 0;
     await user.save();
 
-    const mailResult = await sendPasswordResetEmail(user.email, user.fullName, code);
-    if (!mailResult.sent && mailResult.configured === false) {
-      return res.status(503).json({
-        error: "Password reset email service is not configured yet. Please contact the administrator or sign in with Google.",
+    try {
+      const mailResult = await sendPasswordResetEmail(user.email, user.fullName, code);
+      if (!mailResult.sent && mailResult.configured === false) {
+        return res.status(503).json({
+          error: "Password reset email service is not configured yet. Please contact the administrator or sign in with Google.",
+        });
+      }
+    } catch (mailErr) {
+      console.error("Password reset email delivery failed:", mailErr.message);
+      user.resetCodeHash = "";
+      user.resetCodeExpires = null;
+      await user.save();
+      return res.status(502).json({
+        error: "Unable to send reset email right now (email server unreachable). Please try again or sign in with Google.",
       });
     }
 
