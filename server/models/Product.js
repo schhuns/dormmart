@@ -55,9 +55,14 @@ const productSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["Available", "Reserved", "Sold", "Hidden"],
+      enum: ["Pending", "Available", "Reserved", "Sold", "Hidden", "Rejected"],
       default: "Available",
       index: true,
+    },
+    moderationNote: {
+      type: String,
+      default: "",
+      trim: true,
     },
   },
   {

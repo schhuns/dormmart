@@ -1,6 +1,7 @@
 import Product from "../models/Product.js";
 import User from "../models/User.js";
 import Category from "../models/Category.js";
+import SiteSetting from "../models/SiteSetting.js";
 import { uploadImageToStorage } from "../config/cloudinary.js";
 
 /**
@@ -60,6 +61,11 @@ export const createProduct = async (req, res) => {
 
     imageUrls = imageUrls.slice(0, 2); // Limit to 2 images per product
 
+    // Check if admin pre-approval is required for new listings
+    const approvalSetting = await SiteSetting.findOne({ key: "requireListingApproval" });
+    const requiresApproval = Boolean(approvalSetting?.value) && req.user.role !== "ADMIN";
+    const initialStatus = requiresApproval ? "Pending" : "Available";
+
     const product = await Product.create({
       sellerId: req.user._id,
       categoryId,
@@ -69,13 +75,16 @@ export const createProduct = async (req, res) => {
       condition,
       pickupLocation: pickupLocation ? pickupLocation.trim() : "",
       images: imageUrls,
-      status: "Available",
+      status: initialStatus,
     });
 
     await product.populate("categoryId", "name image");
 
     res.status(201).json({
-      message: "Listing published successfully",
+      message: requiresApproval
+        ? "Listing submitted for admin review"
+        : "Listing published successfully",
+      requiresApproval,
       product,
     });
   } catch (error) {
@@ -194,7 +203,14 @@ export const getProductById = async (req, res) => {
       .populate("categoryId", "name image")
       .populate("sellerId", "fullName profileImage createdAt");
 
-    if (!product || (product.status === "Hidden" && (!req.user || req.user._id.toString() !== product.sellerId._id.toString() && req.user.role !== "ADMIN"))) {
+    const restrictedStatuses = ["Pending", "Hidden", "Rejected"];
+    if (
+      !product ||
+      (restrictedStatuses.includes(product.status) &&
+        (!req.user ||
+          (req.user._id.toString() !== product.sellerId._id.toString() &&
+            req.user.role !== "ADMIN")))
+    ) {
       return res.status(404).json({ error: "Product not found" });
     }
 
@@ -392,6 +408,13 @@ export const updateProductStatus = async (req, res) => {
 
     if (product.sellerId.toString() !== req.user._id.toString() && req.user.role !== "ADMIN") {
       return res.status(403).json({ error: "Not authorized to change this listing's status" });
+    }
+
+    // Prevent regular sellers from bypassing admin approval or rejection
+    if (req.user.role !== "ADMIN" && ["Pending", "Rejected"].includes(product.status)) {
+      return res.status(403).json({
+        error: "This listing is awaiting or rejected by admin moderation and cannot be activated by the seller.",
+      });
     }
 
     product.status = status;

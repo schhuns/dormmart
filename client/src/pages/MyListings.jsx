@@ -59,10 +59,12 @@ const MyListings = () => {
   };
 
   const getStatusLabel = (st) => {
+    if (st === "Pending") return t("statusPending");
     if (st === "Available") return t("statusAvailable");
     if (st === "Reserved") return t("statusReserved");
     if (st === "Sold") return t("statusSold");
     if (st === "Hidden") return t("statusHidden");
+    if (st === "Rejected") return t("statusRejected");
     return st;
   };
 
@@ -127,31 +129,48 @@ const MyListings = () => {
                   <span className="text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
                     {t("listedOn")} {new Date(item.createdAt).toLocaleDateString()}
                   </span>
+                  {item.moderationNote && (
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 font-medium">
+                      Admin note: {item.moderationNote}
+                    </p>
+                  )}
                 </div>
               </div>
 
               {/* Status Switcher & Action Buttons */}
               <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
-                {/* Status Switcher */}
-                <select
-                  value={item.status}
-                  onChange={(e) => handleStatusChange(item._id, e.target.value)}
-                  className={`text-xs font-semibold px-3 py-1.5 rounded-lg border focus:outline-none cursor-pointer ${
-                    item.status === "Available"
-                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                      : item.status === "Reserved"
-                      ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                      : item.status === "Sold"
-                      ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                  }`}
-                >
-                  {STATUS_OPTIONS.map((st) => (
-                    <option key={st} value={st}>
-                      {getStatusLabel(st)}
-                    </option>
-                  ))}
-                </select>
+                {/* Status Switcher or Moderation Lock Badge */}
+                {item.status === "Pending" || item.status === "Rejected" ? (
+                  <span
+                    className={`text-xs font-bold px-3 py-1.5 rounded-lg border ${
+                      item.status === "Pending"
+                        ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                        : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                    }`}
+                  >
+                    {getStatusLabel(item.status)}
+                  </span>
+                ) : (
+                  <select
+                    value={item.status}
+                    onChange={(e) => handleStatusChange(item._id, e.target.value)}
+                    className={`text-xs font-semibold px-3 py-1.5 rounded-lg border focus:outline-none cursor-pointer ${
+                      item.status === "Available"
+                        ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                        : item.status === "Reserved"
+                        ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                        : item.status === "Sold"
+                        ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                    }`}
+                  >
+                    {STATUS_OPTIONS.map((st) => (
+                      <option key={st} value={st}>
+                        {getStatusLabel(st)}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
                 <Link
                   to={`/sell?edit=${item._id}`}

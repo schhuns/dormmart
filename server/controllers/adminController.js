@@ -2,6 +2,7 @@ import User from "../models/User.js";
 import Product from "../models/Product.js";
 import Report from "../models/Report.js";
 import AdminLog from "../models/AdminLog.js";
+import SiteSetting from "../models/SiteSetting.js";
 
 /**
  * ADMIN: Overview statistics (Section 10.1)
@@ -13,25 +14,31 @@ export const getAdminStats = async (req, res) => {
       totalUsers,
       totalListings,
       availableListings,
+      pendingListings,
       soldListings,
       pendingReports,
       suspendedUsers,
+      approvalSetting,
     ] = await Promise.all([
       User.countDocuments(),
       Product.countDocuments(),
       Product.countDocuments({ status: "Available" }),
+      Product.countDocuments({ status: "Pending" }),
       Product.countDocuments({ status: "Sold" }),
       Report.countDocuments({ status: "Pending" }),
       User.countDocuments({ accountStatus: "SUSPENDED" }),
+      SiteSetting.findOne({ key: "requireListingApproval" }),
     ]);
 
     res.json({
       totalUsers,
       totalListings,
       availableListings,
+      pendingListings,
       soldListings,
       pendingReports,
       suspendedUsers,
+      requireListingApproval: Boolean(approvalSetting?.value),
     });
   } catch (error) {
     console.error("Admin stats error:", error);
@@ -56,8 +63,21 @@ export const getAdminUsers = async (req, res) => {
       ];
     }
 
-    const users = await User.find(query).sort({ createdAt: -1 }).limit(100);
-    res.json(users);
+    const users = await User.find(query).sort({ createdAt: -1 }).limit(100).lean();
+
+    // Attach product count per user for quick admin visibility
+    const userIds = users.map((u) => u._id);
+    const counts = await Product.aggregate([
+      { $match: { sellerId: { $in: userIds } } },
+      { $group: { _id: "$sellerId", count: { $sum: 1 } } },
+    ]);
+    const countMap = new Map(counts.map((c) => [c._id.toString(), c.count]));
+    const usersWithCounts = users.map((u) => ({
+      ...u,
+      listingCount: countMap.get(u._id.toString()) || 0,
+    }));
+
+    res.json(usersWithCounts);
   } catch (error) {
     console.error("Admin users error:", error);
     res.status(500).json({ error: "Failed to fetch users" });
@@ -97,12 +117,55 @@ export const toggleUserStatus = async (req, res) => {
 };
 
 /**
+ * ADMIN: List all published products across all users
+ * GET /api/admin/products
+ */
+export const getAdminProducts = async (req, res) => {
+  try {
+    const { status, sellerId, search } = req.query;
+    const query = {};
+
+    if (status && status !== "ALL") {
+      query.status = status;
+    }
+    if (sellerId) {
+      query.sellerId = sellerId;
+    }
+    if (search) {
+      const matchingSellers = await User.find({
+        $or: [
+          { fullName: { $regex: search, $options: "i" } },
+          { email: { $regex: search, $options: "i" } },
+        ],
+      }).select("_id");
+      const sellerIds = matchingSellers.map((u) => u._id);
+
+      query.$or = [
+        { title: { $regex: search, $options: "i" } },
+        { sellerId: { $in: sellerIds } },
+      ];
+    }
+
+    const products = await Product.find(query)
+      .populate("sellerId", "fullName email profileImage accountStatus")
+      .populate("categoryId", "name")
+      .sort({ createdAt: -1 })
+      .limit(200);
+
+    res.json(products);
+  } catch (error) {
+    console.error("Admin products error:", error);
+    res.status(500).json({ error: "Failed to fetch products" });
+  }
+};
+
+/**
  * ADMIN: Moderate / Remove product listing
  * PATCH /api/admin/products/:id/moderate
  */
 export const moderateProduct = async (req, res) => {
   try {
-    const { status, action } = req.body;
+    const { status, action, moderationNote } = req.body;
     const product = await Product.findById(req.params.id);
     if (!product) return res.status(404).json({ error: "Product not found" });
 
@@ -120,13 +183,20 @@ export const moderateProduct = async (req, res) => {
 
     if (status) {
       product.status = status;
+      if (moderationNote !== undefined) {
+        product.moderationNote = moderationNote.trim();
+      } else if (status === "Available") {
+        product.moderationNote = "";
+      }
       await product.save();
       await AdminLog.create({
         adminId: req.user._id,
         action: "MODERATE_PRODUCT_STATUS",
         targetType: "PRODUCT",
         targetId: product._id,
-        details: `Set listing status to ${status}: ${product.title}`,
+        details: `Set listing status to ${status}: ${product.title}${
+          product.moderationNote ? ` (${product.moderationNote})` : ""
+        }`,
       });
     }
 
@@ -134,6 +204,51 @@ export const moderateProduct = async (req, res) => {
   } catch (error) {
     console.error("Admin moderate product error:", error);
     res.status(500).json({ error: "Failed to moderate listing" });
+  }
+};
+
+/**
+ * ADMIN: Get & Update marketplace moderation settings
+ * GET /api/admin/settings & PATCH /api/admin/settings
+ */
+export const getAdminSettings = async (req, res) => {
+  try {
+    const approvalSetting = await SiteSetting.findOne({ key: "requireListingApproval" });
+    res.json({
+      requireListingApproval: Boolean(approvalSetting?.value),
+    });
+  } catch (error) {
+    console.error("Get admin settings error:", error);
+    res.status(500).json({ error: "Failed to fetch settings" });
+  }
+};
+
+export const updateAdminSettings = async (req, res) => {
+  try {
+    const { requireListingApproval } = req.body;
+    const updated = await SiteSetting.findOneAndUpdate(
+      { key: "requireListingApproval" },
+      {
+        value: Boolean(requireListingApproval),
+        updatedBy: req.user._id,
+      },
+      { upsert: true, new: true }
+    );
+
+    await AdminLog.create({
+      adminId: req.user._id,
+      action: "UPDATE_SETTINGS",
+      targetType: "CATEGORY", // generic system config target
+      targetId: req.user._id,
+      details: `Set requireListingApproval to ${Boolean(requireListingApproval)}`,
+    });
+
+    res.json({
+      requireListingApproval: Boolean(updated.value),
+    });
+  } catch (error) {
+    console.error("Update admin settings error:", error);
+    res.status(500).json({ error: "Failed to update settings" });
   }
 };
 

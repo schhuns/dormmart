@@ -163,10 +163,13 @@ const translations = {
     condAcceptable: "Acceptable",
 
     // Statuses
+    statusPending: "Pending Review",
     statusAvailable: "Available",
     statusReserved: "Reserved",
     statusSold: "Sold",
     statusHidden: "Hidden",
+    statusRejected: "Rejected",
+    pendingApprovalAlert: "Your listing was submitted and is awaiting admin approval before appearing in the marketplace.",
 
     // PWA & Install
     installApp: "Install App",
@@ -348,10 +351,13 @@ const translations = {
     condAcceptable: "Dùng được",
 
     // Statuses
+    statusPending: "Chờ duyệt",
     statusAvailable: "Đang bán",
     statusReserved: "Đã đặt trước",
     statusSold: "Đã bán",
     statusHidden: "Đã ẩn",
+    statusRejected: "Bị từ chối",
+    pendingApprovalAlert: "Tin đăng của bạn đã được gửi và đang chờ quản trị viên duyệt trước khi hiển thị công khai.",
 
     // PWA & Install
     installApp: "Cài đặt ứng dụng",

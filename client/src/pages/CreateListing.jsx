@@ -163,7 +163,12 @@ const CreateListing = () => {
         const res = await api.post("/products", formData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-        navigate(`/products/${res.data.product._id}`);
+        if (res.data?.requiresApproval) {
+          alert(t("pendingApprovalAlert"));
+          navigate("/my-listings");
+        } else {
+          navigate(`/products/${res.data.product._id}`);
+        }
       }
     } catch (err) {
       console.error("Listing submission error:", err);
