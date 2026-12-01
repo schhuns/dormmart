@@ -22,6 +22,7 @@ const getTransporter = () => {
 };
 
 export const isEmailConfigured = () => {
+  if (process.env.BREVO_API_KEY?.trim()) return true;
   if (process.env.RESEND_API_KEY?.trim()) return true;
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS?.trim();
@@ -46,7 +47,36 @@ export const sendPasswordResetEmail = async (toEmail, fullName, code) => {
     </div>
   `;
 
-  // 1. Prefer HTTPS Email API (Resend) — never blocked by Render free-tier SMTP port restrictions
+  // 1. Prefer HTTPS Email API (Brevo — sends to any email using your Gmail without needing a custom domain)
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+  if (brevoApiKey) {
+    const senderEmail = process.env.BREVO_FROM?.trim() || process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim();
+    if (!senderEmail) {
+      throw new Error("BREVO_FROM or SMTP_FROM email address is required");
+    }
+    const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": brevoApiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: "DormMart", email: senderEmail },
+        to: [{ email: toEmail, name: fullName || "DormMart User" }],
+        subject: "DormMart Password Reset Code",
+        htmlContent,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(`Brevo API error (${resp.status}): ${errText}`);
+    }
+    return { sent: true, configured: true, provider: "brevo" };
+  }
+
+  // 2. HTTPS Email API (Resend)
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
   if (resendApiKey) {
     const fromEmail = process.env.RESEND_FROM?.trim() || process.env.SMTP_FROM?.trim() || "DormMart <onboarding@resend.dev>";
