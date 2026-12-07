@@ -220,7 +220,7 @@ const Profile = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
           {/* Vietnamese Option */}
           <button
             type="button"
@@ -280,6 +280,36 @@ const Profile = () => {
               </div>
             </div>
             {lang === "en" && (
+              <div className="w-6 h-6 rounded-full bg-brand-blue text-white flex items-center justify-center flex-shrink-0">
+                <Check className="w-3.5 h-3.5 stroke-[3]" />
+              </div>
+            )}
+          </button>
+
+          {/* Khmer Option */}
+          <button
+            type="button"
+            onClick={() => setLang("km")}
+            className={`flex items-center justify-between p-4 rounded-2xl border text-left transition-all ${
+              lang === "km"
+                ? "border-brand-blue bg-blue-50/50 dark:bg-blue-950/40 ring-2 ring-brand-blue/20 shadow-sm"
+                : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <span className="text-2xl" role="img" aria-label="Cambodia flag">
+                🇰🇭
+              </span>
+              <div>
+                <span className="text-sm font-bold text-slate-900 dark:text-white block">
+                  {t("khmer")}
+                </span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                  {t("khmerDesc")}
+                </span>
+              </div>
+            </div>
+            {lang === "km" && (
               <div className="w-6 h-6 rounded-full bg-brand-blue text-white flex items-center justify-center flex-shrink-0">
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </div>

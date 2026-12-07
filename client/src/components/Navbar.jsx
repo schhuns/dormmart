@@ -41,7 +41,8 @@ const Navbar = () => {
   };
 
   const toggleLanguage = () => {
-    setLang(lang === "vi" ? "en" : "vi");
+    const nextLang = lang === "vi" ? "en" : lang === "en" ? "km" : "vi";
+    setLang(nextLang);
   };
 
   return (
@@ -141,9 +142,9 @@ const Navbar = () => {
             <button
               onClick={toggleLanguage}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all shadow-2xs flex-shrink-0 whitespace-nowrap"
-              title={lang === "vi" ? "Switch to English" : "Chuyển sang Tiếng Việt"}
+              title="Switch language (VI / EN / KH)"
             >
-              <span>{lang === "vi" ? "🇻🇳 VI" : "🇬🇧 EN"}</span>
+              <span>{lang === "vi" ? "🇻🇳 VI" : lang === "km" ? "🇰🇭 KH" : "🇬🇧 EN"}</span>
             </button>
 
             {/* PWA Install / Add to Home Screen Button */}
@@ -279,26 +280,36 @@ const Navbar = () => {
               <Globe className="w-4 h-4 text-slate-400" />
               <span>{t("languageTitle")?.split("/")[0]}</span>
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
               <button
                 onClick={() => setLang("vi")}
-                className={`px-2.5 py-1 text-xs rounded-lg font-bold transition-all ${
+                className={`px-2 py-1 text-xs rounded-lg font-bold transition-all ${
                   lang === "vi"
                     ? "bg-brand-navy dark:bg-brand-blue text-white shadow-xs"
                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
                 }`}
               >
-                🇻🇳 Tiếng Việt
+                🇻🇳 VI
               </button>
               <button
                 onClick={() => setLang("en")}
-                className={`px-2.5 py-1 text-xs rounded-lg font-bold transition-all ${
+                className={`px-2 py-1 text-xs rounded-lg font-bold transition-all ${
                   lang === "en"
                     ? "bg-brand-navy dark:bg-brand-blue text-white shadow-xs"
                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
                 }`}
               >
-                🇬🇧 English
+                🇬🇧 EN
+              </button>
+              <button
+                onClick={() => setLang("km")}
+                className={`px-2 py-1 text-xs rounded-lg font-bold transition-all ${
+                  lang === "km"
+                    ? "bg-brand-navy dark:bg-brand-blue text-white shadow-xs"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                }`}
+              >
+                🇰🇭 ខ្មែរ
               </button>
             </div>
           </div>
